@@ -1,0 +1,8 @@
+test_calculate_sha256 (test_hash_utils.TestHashUtils.test_calculate_sha256) ... ok
+test_verify_sha256_failure (test_hash_utils.TestHashUtils.test_verify_sha256_failure) ... ok
+test_verify_sha256_success (test_hash_utils.TestHashUtils.test_verify_sha256_success) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.012s
+
+OK
