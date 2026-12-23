@@ -11,14 +11,12 @@ def save_reference(
     file_path: str,
     reference_path: Path = DEFAULT_REFERENCE_PATH,
 ) -> str:
-    """Calculate and save a file's SHA-256 reference."""
+    """Save a SHA-256 reference without silently replacing an existing one."""
 
     source = Path(file_path)
 
     if not source.is_file():
         raise FileNotFoundError(f"File not found: {file_path}")
-
-    file_hash = calculate_sha256(str(source))
 
     reference_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -27,6 +25,13 @@ def save_reference(
     if reference_path.exists():
         with reference_path.open("r", encoding="utf-8") as file:
             references = json.load(file)
+
+    if source.name in references:
+        raise FileExistsError(
+            f"A reference already exists for: {source.name}"
+        )
+
+    file_hash = calculate_sha256(str(source))
 
     references[source.name] = {
         "algorithm": "SHA-256",
@@ -43,7 +48,7 @@ def load_reference(
     filename: str,
     reference_path: Path = DEFAULT_REFERENCE_PATH,
 ) -> str:
-    """Load a file's previously saved SHA-256 reference."""
+    """Load a previously saved SHA-256 reference."""
 
     if not reference_path.is_file():
         raise FileNotFoundError("Reference file does not exist.")

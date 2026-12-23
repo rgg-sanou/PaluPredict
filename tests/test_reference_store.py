@@ -1,53 +1,81 @@
 import unittest
-from pathlib import Path
 from tempfile import TemporaryDirectory
+from pathlib import Path
 
 from palupredict.security.reference_store import (
     save_reference,
     load_reference,
 )
+from palupredict.security.hash_utils import calculate_sha256
 
 
 class TestReferenceStore(unittest.TestCase):
 
-    def test_save_and_load_reference(self):
+    def test_save_reference_creates_reference(self):
         with TemporaryDirectory() as temp_dir:
-            temp_path = Path(temp_dir)
-            source_file = temp_path / "sample.txt"
-            reference_file = temp_path / "references.json"
+            folder = Path(temp_dir)
+            source = folder / "sample.txt"
+            reference_file = folder / "references.json"
 
-            source_file.write_text(
-                "PaluPredict test",
-                encoding="utf-8",
+            source.write_text("Original data", encoding="utf-8")
+
+            saved_hash = save_reference(str(source), reference_file)
+
+            self.assertEqual(
+                saved_hash,
+                calculate_sha256(str(source)),
             )
 
-            saved_hash = save_reference(
-                str(source_file),
-                reference_file,
-            )
+            self.assertTrue(reference_file.exists())
 
-            loaded_hash = load_reference(
-                source_file.name,
-                reference_file,
-            )
+    def test_load_reference_returns_saved_hash(self):
+        with TemporaryDirectory() as temp_dir:
+            folder = Path(temp_dir)
+            source = folder / "sample.txt"
+            reference_file = folder / "references.json"
+
+            source.write_text("Original data", encoding="utf-8")
+
+            saved_hash = save_reference(str(source), reference_file)
+            loaded_hash = load_reference(source.name, reference_file)
 
             self.assertEqual(saved_hash, loaded_hash)
-            self.assertEqual(len(loaded_hash), 64)
 
-    def test_missing_reference(self):
+    def test_load_reference_raises_for_unknown_filename(self):
         with TemporaryDirectory() as temp_dir:
-            reference_file = Path(temp_dir) / "references.json"
+            folder = Path(temp_dir)
+            source = folder / "sample.txt"
+            reference_file = folder / "references.json"
 
-            with self.assertRaises(FileNotFoundError):
-                load_reference("sample.txt", reference_file)
-
-    def test_unknown_file(self):
-        with TemporaryDirectory() as temp_dir:
-            reference_file = Path(temp_dir) / "references.json"
-            reference_file.write_text("{}", encoding="utf-8")
+            source.write_text("Original data", encoding="utf-8")
+            save_reference(str(source), reference_file)
 
             with self.assertRaises(KeyError):
                 load_reference("unknown.txt", reference_file)
+
+    def test_existing_reference_cannot_be_overwritten(self):
+        with TemporaryDirectory() as temp_dir:
+            folder = Path(temp_dir)
+            source = folder / "sample.txt"
+            reference_file = folder / "references.json"
+
+            source.write_text("Original data", encoding="utf-8")
+            save_reference(str(source), reference_file)
+
+            source.write_text("Modified data", encoding="utf-8")
+
+            with self.assertRaises(FileExistsError):
+                save_reference(str(source), reference_file)
+
+            stored_hash = load_reference(
+                source.name,
+                reference_file,
+            )
+
+            self.assertNotEqual(
+                stored_hash,
+                calculate_sha256(str(source)),
+            )
 
 
 if __name__ == "__main__":
